@@ -1,0 +1,81 @@
+# Simulator flow: Vivado (default) or NC-Sim (nc)
+# Usage:
+#   make                     (runs default Vivado sim flow)
+#   make SIM=nc              (runs Cadence NC-Sim flow)
+#   make compile             (compile for selected SIM)
+#   make elaborate           (elaborate for selected SIM)
+#   make sim                 (simulate for selected SIM)
+#   make gui                 (waveform GUI for selected SIM)
+#   make nc                  (shortcut for make SIM=nc sim)
+#   make vivado              (shortcut for make SIM=vivado sim)
+#   make clean
+
+SIM        ?= vivado
+
+TOP        := alu64_tb
+SNAPSHOT   := $(TOP)_snap
+LIB        ?= worklib
+
+FLIST      := compile.f
+SRCS       := $(shell cat $(FLIST) 2>/dev/null)
+
+INCDIR     := -i ../rtl -i ../tb
+
+# Vivado Simulator Options
+XVLOG_OPTS := -sv $(INCDIR)
+XELAB_OPTS := -debug typical -timescale 1ns/1ps
+XSIM_OPTS  := -runall
+
+# Cadence NC-Sim Options
+NCVLOG_OPTS := -sv -INCDIR ../rtl -INCDIR ../tb
+NC_LOG_OPTS ?= -nolog
+
+.PHONY: all compile elaborate sim gui clean nc vivado
+
+all: sim
+
+ifeq ($(SIM),nc)
+
+compile: $(FLIST) $(SRCS)
+	mkdir -p INCA_libs/worklib $(LIB)
+	rm -f ncvlog.log
+	ncvlog $(NCVLOG_OPTS) -f $(FLIST) $(NC_LOG_OPTS)
+
+elaborate: compile
+	rm -f ncelab.log
+	ncelab $(LIB).$(TOP) -access +rwc $(NC_LOG_OPTS)
+
+sim: elaborate
+	rm -f ncsim.log
+	ncsim $(LIB).$(TOP) $(NC_LOG_OPTS)
+
+gui: elaborate
+	rm -f ncsim.log
+	ncsim -gui $(LIB).$(TOP) $(NC_LOG_OPTS)
+
+else
+
+compile: $(FLIST) $(SRCS)
+	xvlog $(XVLOG_OPTS) -f $(FLIST)
+
+elaborate: compile
+	xelab $(TOP) -s $(SNAPSHOT) $(XELAB_OPTS)
+
+sim: elaborate
+	xsim $(SNAPSHOT) $(XSIM_OPTS)
+
+gui: elaborate
+	xsim $(SNAPSHOT) -gui
+
+endif
+
+# Shortcut targets
+nc:
+	$(MAKE) SIM=nc sim
+
+vivado:
+	$(MAKE) SIM=vivado sim
+
+clean:
+	rm -rf xsim.dir *.log *.jou *.pb *.wdb .Xil webtalk* INCA_libs $(LIB) *.key *.shm
+
