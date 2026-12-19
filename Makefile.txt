@@ -1,0 +1,33 @@
+# Makefile_wb : standalone WB MUX (run from sim/ folder)
+#   make -f Makefile_wb          -> run
+#   make -f Makefile_wb gui      -> run + waveform
+#   make -f Makefile_wb nc       -> Cadence xrun
+#   make -f Makefile_wb clean
+
+.RECIPEPREFIX = >
+TOP = wb_mux_tb
+
+.PHONY: all compile elab sim gui nc clean
+
+all: sim
+
+compile:
+> xvlog -f compile_wb.f
+
+elab: compile
+> xelab $(TOP) -s wb_sim -debug typical
+
+sim: elab
+> xsim wb_sim -runall
+
+gui: elab
+> echo add_wave -radix hex -recursive /$(TOP) > wave_wb.tcl
+> echo run all >> wave_wb.tcl
+> xsim wb_sim -gui -tclbatch wave_wb.tcl
+
+nc:
+> xrun -f compile_wb.f -top $(TOP) -access +rwc -timescale 1ns/1ps
+
+clean:
+> -rm -rf xsim.dir .Xil xcelium.d
+> -rm -f *.log *.jou *.pb *.wdb *.vcd *.str wave_wb.tcl
